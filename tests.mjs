@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {requirements,batch,scoreDocument,splitTerms} from './batch.mjs';
+import {workbook} from './xlsx.mjs';
+import {writeFileSync} from 'node:fs';
+const jd='Required: Python, SQL. Preferred: Docker.';
+const req=requirements(jd);assert(req.required.includes('Python'));assert(req.preferred.includes('Docker'));assert(!req.required.includes('Docker'));
+const base={readable:true,sections:['Skills'],pages:1,width:595,height:842,skills:[],links:0};
+const docs=[{...base,name:'A.pdf',text:'Skills\nPython SQL Docker',skills:['Python','SQL','Docker']},{...base,name:'B.pdf',text:'Skills\nPython',skills:['Python']},{...base,name:'C.pdf',text:'Skills\nPython SQL Docker',skills:['Python','SQL','Docker']},{name:'Broken.pdf',readable:false}];
+const r=batch(docs,jd);assert.equal(r.top.id,0);assert.equal(r.ref.id,0);assert.equal(r.ties,2);assert.equal(r.rows[1].rank,1);assert.equal(r.rows[1].duplicate,0);assert.equal(r.rows.at(-1).match,null);assert(r.rows[2].match.score<r.rows[0].match.score);assert.equal(batch(docs,jd,r.req,r.weights,1).ref.id,1);assert.equal(batch(docs,jd,r.req,r.weights,1).top.id,0);
+assert.deepEqual(splitTerms('RESTful APIs, Python, Python'),['REST API','Python']);
+const custom={required:['Java','C++','REST API'],projects:['Python'],experience:['SQL'],education:[],preferred:[],responsibilities:[]};
+const w={required:50,projects:25,experience:25};const d={...base,text:'Skills\nJavaScript C++ RESTful APIs\nProjects\nPython dashboard\nExperience\nSQL reports'};const s=scoreDocument(d,custom,w);assert.deepEqual(s.parts.required.matched,['C++','REST API']);assert.equal(s.score,83.3);assert.equal(s.parts.projects.coverage,100);assert.equal(s.parts.experience.coverage,100);assert.equal(scoreDocument({...d,text:'Skills\nPython SQL'},custom,w).score,0);assert.throws(()=>batch(docs,'',{required:[]},{}));
+const x=workbook({Ranking:[['Rank','Name','Score'],[1,'A & B <test>',99.5],[2,'=1+1',80]],Method:[['Setting','Value'],['Method','Local']]});assert.equal(x[0],80);assert.equal(x[1],75);if(process.argv[2])writeFileSync(process.argv[2],x);console.log('All scoring, section evidence, tie, duplicate, override and workbook tests passed.');
